@@ -39,9 +39,9 @@
 
 
   <ItemGroup>
-    <PackageReference Include="Silmoon" Version="3.0.5" />
-    <PackageReference Include="System.Management" Version="10.0.8" />
-    <PackageReference Include="System.ServiceProcess.ServiceController" Version="10.0.8" />
+    <PackageReference Include="Silmoon" Version="3.1.0" />
+    <PackageReference Include="System.Management" Version="11.0.0" />
+    <PackageReference Include="System.ServiceProcess.ServiceController" Version="11.0.0" />
   </ItemGroup>
 
 

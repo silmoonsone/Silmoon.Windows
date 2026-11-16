@@ -38,8 +38,8 @@
 
 
   <ItemGroup>
-    <PackageReference Include="Silmoon" Version="3.0.5" />
-    <PackageReference Include="Silmoon.Extensions" Version="3.0.1" />
+    <PackageReference Include="Silmoon" Version="3.1.0" />
+    <PackageReference Include="Silmoon.Extensions" Version="3.1.0" />
   </ItemGroup>
 
 

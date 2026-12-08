@@ -1,0 +1,14 @@
+﻿using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text;
+using System.Threading.Tasks;
+
+namespace Silmoon.Windows.WinUI3
+{
+    public class StaticValue
+    {
+        public static bool False { get => false; }
+        public static bool True { get => true; }
+    }
+}

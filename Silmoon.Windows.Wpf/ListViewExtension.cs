@@ -33,7 +33,8 @@ namespace Silmoon.Windows.Wpf
         {
             var listView = (ListView)sender;
             if (e.ChangedButton is not (MouseButton.Left or MouseButton.Right)) return;
-            if (e.OriginalSource is DependencyObject source && listView.ContainerFromElement(source) is null) listView.UnselectAll();
+            if (listView.ContainerFromElement((DependencyObject)e.OriginalSource) is not null) return;
+            if (listView.ItemContainerGenerator.ContainerFromIndex(listView.Items.Count - 1) is ListViewItem lastRow && e.GetPosition(lastRow).Y >= lastRow.ActualHeight) listView.UnselectAll();
         }
         static void OnDisableVirtualizationChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
         {

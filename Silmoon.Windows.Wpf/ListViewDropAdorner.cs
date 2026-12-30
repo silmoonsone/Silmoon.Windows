@@ -30,7 +30,9 @@ namespace Silmoon.Windows.Wpf
         }
         public int Drag()
         {
-            var layer = AdornerLayer.GetAdornerLayer(Panel);
+            // 和拖动预览共用同一层，让后添加的插入线显示在预览上方。
+            var layer = ListViewExtension.GetIsDragPreviewEnabled(ListView) ? AdornerLayer.GetAdornerLayer(ListView) : null;
+            layer ??= AdornerLayer.GetAdornerLayer(Panel);
             if (layer == null || ScrollViewer == null) return 0;
             layer.Add(this);
             ScrollViewer.ScrollChanged += ScrollViewer_ScrollChanged;

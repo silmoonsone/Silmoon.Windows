@@ -3,8 +3,12 @@
 | 需要实现的功能 | 推荐入口 |
 | --- | --- |
 | 给命令传布尔值 | [StaticValue](../StaticValue.cs) 和下方的按钮示例 |
-| 给原生列表加行为 | [ListView 附加属性、移动和拖放](list-view.md) |
-| 为已有拖放逻辑的 `DataGrid` 等控件增加单行预览 | [DragPreviewExtension.ShowDragPreview](list-view.md#自定义拖放的单行预览) |
+| 点击 `ListView` 末行下方空白处清空选择，再按 `Ctrl+A` 全选 | [ClearSelectionOnBlankClick](list-view.md#选择和虚拟化) |
+| 小列表需要稳定的行容器，按需关闭虚拟化 | [DisableVirtualization](list-view.md#选择和虚拟化) |
+| 用按钮或拖动调整 `ListView` 中选中行的顺序 | [MoveSelectedItems 和 IsDragReorderEnabled](list-view.md#在列表内移动) |
+| 从 `ListView` 拖出多个选中项，交给另一个列表处理 | [ListViewExtension.IsDragPreviewEnabled 和目标列表的 Drop](list-view.md#拖到另一个列表) |
+| 从 `DataGrid`、`ListBox`、`ListView` 拖出单项，自定义数据和效果 | [DragExtension 起拖、预览和取消](drag.md) |
+| 已自行调用 `DoDragDrop`，只需要单行预览 | [DragPreviewExtension.ShowDragPreview](list-view.md#自定义拖放的单行预览) |
 | 根据状态改变显示、绑定枚举、格式化或显示图片 | [转换器速查和示例](converters.md) |
 | 修改共享库 | [项目协作指南](../AGENTS.md) |
 
@@ -37,9 +41,11 @@
 </Window>
 ```
 
-窗口的数据上下文提供 `Items`、`IsBusy` 和 `OpenCommand`。本例约定命令的 `bool` 参数为 `true` 时处理全部，为 `false` 时处理选中项。这个含义由命令决定。
+窗口的数据上下文提供 `Items`、`IsBusy` 和 `OpenCommand`。本例约定传 `true` 时处理全部，传 `false` 时处理选中项。按钮只传布尔值，命令处理代码需另行获取选中项，例如读取 `ItemsList.SelectedItems`。
 
 `CommandParameter` 的类型是 `object`。直接写 `CommandParameter="False"` 得到字符串，`{x:Static silmoon:StaticValue.False}` 传递的才是布尔值。声明类型本身就是 `bool` 的属性可以直接写 `True` 或 `False`。转换器参数要按各自的实现传入，例如 `VisibilityToBoolConverter` 读取的是字符串。
+
+当 `IsBusy` 为 `false` 时，左键点击 `ItemsList` 末行下方的空白处即可聚焦列表并清空选择。接着按 `Ctrl+A`，WPF 会选中该列表的全部项目。无需先选中一行，也无需绑定全选命令。
 
 ## 在现有应用中查例子
 
@@ -47,8 +53,8 @@
 
 | 文件 | 查看内容 |
 | --- | --- |
-| `App.xaml`、`MainWindow.xaml` | 转换器资源、`StaticValue` 和列表空白取消选择 |
+| `App.xaml`、`MainWindow.xaml` | 转换器资源、`StaticValue` 和账号列表的 `ClearSelectionOnBlankClick` |
 | `Forms/CEV4/CEV4ConfigEditWindow.xaml` 与代码隐藏 | 轮次序号、多选上移下移、拖动排序和预览 |
 | `Forms/CEV4/CEV4ListWindow.xaml` 与代码隐藏 | 从配置列表拖到实例列表，接收端检查来源并创建实例 |
 
-自定义拖放可参考 `Silmoon.Trading.Client` 仓库的 `Silmoon.Trading.Client.UserClient/MainWindow.xaml.cs`。报价表在 `BeginSymbolDrag` 中为 `DataGridRow` 创建预览，在 `EndSymbolDrag` 中释放。拖放令牌、会话校验和图表切换由应用处理。
+单项拖动可参考 `Silmoon.Trading.Client` 仓库的 `Silmoon.Trading.Client.UserClient/MainWindow.xaml` 和代码隐藏。报价表 `MarketList` 用 `DragExtension` 处理手势和单行预览。`Market_DragStarting` 准备本次图表拖放令牌，`Market_DragCompleted` 清理令牌和图表提示。接收端负责会话校验与图表切换。

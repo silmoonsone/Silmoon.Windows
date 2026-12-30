@@ -17,17 +17,14 @@ namespace Silmoon.Windows.Wpf
         public static bool GetDisableVirtualization(ListView listView) => (bool)listView.GetValue(DisableVirtualizationProperty);
         public static void SetDisableVirtualization(ListView listView, bool value) => listView.SetValue(DisableVirtualizationProperty, value);
 
-        public static readonly DependencyProperty IsDragReorderEnabledProperty = DependencyProperty.RegisterAttached("IsDragReorderEnabled", typeof(bool), typeof(ListViewExtension), new PropertyMetadata(false, OnDragChanged));
+        public static readonly DependencyProperty IsDragReorderEnabledProperty = DependencyProperty.RegisterAttached("IsDragReorderEnabled", typeof(bool), typeof(ListViewExtension), new PropertyMetadata(false, DragExtension.OnDragChanged));
         public static bool GetIsDragReorderEnabled(ListView listView) => (bool)listView.GetValue(IsDragReorderEnabledProperty);
         public static void SetIsDragReorderEnabled(ListView listView, bool value) => listView.SetValue(IsDragReorderEnabledProperty, value);
 
         /// <summary>预览选中行。单独启用时以 ListView 本身为数据执行 Copy，同时启用 IsDragReorderEnabled 时在列表内排序。</summary>
-        public static readonly DependencyProperty IsDragPreviewEnabledProperty = DependencyProperty.RegisterAttached("IsDragPreviewEnabled", typeof(bool), typeof(ListViewExtension), new PropertyMetadata(false, OnDragChanged));
+        public static readonly DependencyProperty IsDragPreviewEnabledProperty = DependencyProperty.RegisterAttached("IsDragPreviewEnabled", typeof(bool), typeof(ListViewExtension), new PropertyMetadata(false, DragExtension.OnDragChanged));
         public static bool GetIsDragPreviewEnabled(ListView listView) => (bool)listView.GetValue(IsDragPreviewEnabledProperty);
         public static void SetIsDragPreviewEnabled(ListView listView, bool value) => listView.SetValue(IsDragPreviewEnabledProperty, value);
-
-        sealed record DragStart(ListViewItem Row, Point Position, Point Anchor);
-        static readonly DependencyProperty DragStartProperty = DependencyProperty.RegisterAttached("DragStart", typeof(DragStart), typeof(ListViewExtension));
 
         static void OnClearSelectionOnBlankClickChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
         {
@@ -40,70 +37,35 @@ namespace Silmoon.Windows.Wpf
             var listView = (ListView)sender;
             if (e.ChangedButton is not (MouseButton.Left or MouseButton.Right)) return;
             if (listView.ContainerFromElement((DependencyObject)e.OriginalSource) is not null) return;
-            if (listView.ItemContainerGenerator.ContainerFromIndex(listView.Items.Count - 1) is ListViewItem lastRow && e.GetPosition(lastRow).Y >= lastRow.ActualHeight) listView.UnselectAll();
+            if (listView.ItemContainerGenerator.ContainerFromIndex(listView.Items.Count - 1) is ListViewItem lastRow && e.GetPosition(lastRow).Y >= lastRow.ActualHeight)
+            {
+                listView.Focus();
+                listView.UnselectAll();
+            }
         }
         static void OnDisableVirtualizationChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
         {
             if ((bool)e.NewValue) d.SetValue(ItemsControl.ItemsPanelProperty, new ItemsPanelTemplate(new FrameworkElementFactory(typeof(StackPanel))));
             else d.ClearValue(ItemsControl.ItemsPanelProperty);
         }
-        static void OnDragChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
+        internal static void DragSelectedItems(ListView listView, ListViewItem row, Point anchor)
         {
-            var listView = (ListView)d;
-            var otherProperty = e.Property == IsDragReorderEnabledProperty ? IsDragPreviewEnabledProperty : IsDragReorderEnabledProperty;
-            if ((bool)listView.GetValue(otherProperty)) return;
-            if ((bool)e.NewValue)
-            {
-                listView.PreviewMouseDown += ListView_PreviewMouseDown;
-                listView.PreviewMouseMove += ListView_PreviewMouseMove;
-                listView.PreviewMouseLeftButtonUp += ListView_PreviewMouseLeftButtonUp;
-            }
-            else
-            {
-                listView.PreviewMouseDown -= ListView_PreviewMouseDown;
-                listView.PreviewMouseMove -= ListView_PreviewMouseMove;
-                listView.PreviewMouseLeftButtonUp -= ListView_PreviewMouseLeftButtonUp;
-                if (listView.GetValue(DragStartProperty) != null) listView.ReleaseMouseCapture();
-                listView.ClearValue(DragStartProperty);
-            }
-        }
-        static void ListView_PreviewMouseDown(object sender, MouseButtonEventArgs e)
-        {
-            var listView = (ListView)sender;
-            listView.ClearValue(DragStartProperty);
-            if (e.ChangedButton != MouseButton.Left || e.ClickCount != 1 || Keyboard.Modifiers != ModifierKeys.None) return;
-            if (listView.ContainerFromElement((DependencyObject)e.OriginalSource) is not ListViewItem row) return;
-            listView.SetValue(DragStartProperty, new DragStart(row, e.GetPosition(listView), e.GetPosition(row)));
-            if (row.IsSelected && listView.SelectedItems.Count > 1)
-            {
-                listView.CaptureMouse();
-                e.Handled = true;
-            }
-        }
-        static void ListView_PreviewMouseMove(object sender, MouseEventArgs e)
-        {
-            var listView = (ListView)sender;
-            if (e.LeftButton != MouseButtonState.Pressed || listView.GetValue(DragStartProperty) is not DragStart start) return;
-            var delta = e.GetPosition(listView) - start.Position;
-            if (Math.Abs(delta.X) < SystemParameters.MinimumHorizontalDragDistance && Math.Abs(delta.Y) < SystemParameters.MinimumVerticalDragDistance) return;
-            listView.ClearValue(DragStartProperty);
-            listView.ReleaseMouseCapture();
             var indices = GetSelectedIndices(listView);
             if (indices.Length == 0) return;
-            using var preview = GetIsDragPreviewEnabled(listView) ? ShowDragPreview(listView, start, indices) : null;
-            if (GetIsDragReorderEnabled(listView)) MoveSelectedItems(listView, 0, start.Row, indices);
+            using var preview = GetIsDragPreviewEnabled(listView) ? ShowDragPreview(listView, row, anchor, indices) : null;
+            if (GetIsDragReorderEnabled(listView)) MoveSelectedItems(listView, 0, row, indices);
             else DragDrop.DoDragDrop(listView, listView, DragDropEffects.Copy);
         }
-        static DragPreviewAdorner? ShowDragPreview(ListView listView, DragStart start, int[] indices)
+        static DragPreviewAdorner? ShowDragPreview(ListView listView, ListViewItem row, Point anchor, int[] indices)
         {
             var layer = AdornerLayer.GetAdornerLayer(listView);
             if (layer == null) return null;
-            var capacity = Math.Max(1, (int)((layer.ActualHeight - 2) / start.Row.ActualHeight));
-            var position = Array.IndexOf(indices, listView.ItemContainerGenerator.IndexFromContainer(start.Row));
+            var capacity = Math.Max(1, (int)((layer.ActualHeight - 2) / row.ActualHeight));
+            var position = Array.IndexOf(indices, listView.ItemContainerGenerator.IndexFromContainer(row));
             var first = Math.Clamp(position - capacity / 2, 0, Math.Max(0, indices.Length - capacity));
-            var rows = indices.Skip(first).Take(capacity).Select(index => GetPreviewRow(listView, index, start.Row)).ToArray();
-            var width = listView.View is GridView view ? view.Columns.Sum(x => x.ActualWidth) : start.Row.ActualWidth;
-            return new DragPreviewAdorner(layer, listView, rows, start.Row, start.Anchor, indices.Length, width);
+            var rows = indices.Skip(first).Take(capacity).Select(index => GetPreviewRow(listView, index, row)).ToArray();
+            var width = listView.View is GridView view ? view.Columns.Sum(x => x.ActualWidth) : row.ActualWidth;
+            return new DragPreviewAdorner(layer, listView, rows, row, anchor, indices.Length, width);
         }
         static ListViewItem GetPreviewRow(ListView listView, int index, ListViewItem sample)
         {
@@ -116,18 +78,6 @@ namespace Silmoon.Windows.Wpf
             preview.Measure(sample.RenderSize);
             preview.Arrange(new Rect(sample.RenderSize));
             return preview;
-        }
-        static void ListView_PreviewMouseLeftButtonUp(object sender, MouseButtonEventArgs e)
-        {
-            var listView = (ListView)sender;
-            if (listView.GetValue(DragStartProperty) is DragStart start && listView.SelectedItems.Count > 1)
-            {
-                listView.ReleaseMouseCapture();
-                listView.UnselectAll();
-                start.Row.IsSelected = true;
-                start.Row.Focus();
-            }
-            listView.ClearValue(DragStartProperty);
         }
 
         static int[] GetSelectedIndices(ListView listView)
